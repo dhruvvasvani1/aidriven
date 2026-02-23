@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance Verification — Admin Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --sky-50: #f0f9ff;
+    --sky-100: #e0f2fe;
+    --sky-200: #bae6fd;
+    --sky-300: #7dd3fc;
+    --sky-400: #38bdf8;
+    --sky-500: #0ea5e9;
+    --sky-600: #0284c7;
+    --sky-700: #0369a1;
+    --white: #ffffff;
+    --slate-400: #94a3b8;
+    --slate-600: #475569;
+    --slate-700: #334155;
+    --slate-800: #1e293b;
+    --radius: 16px;
+    --shadow: 0 24px 70px rgba(14,165,233,0.18), 0 4px 24px rgba(0,0,0,0.09);
+    --shadow-btn: 0 4px 20px rgba(14,165,233,0.45);
+    --transition: 0.38s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    min-height: 100vh;
+    background: linear-gradient(135deg,#cfe9fb 0%,#e8f6ff 40%,#b8dff7 80%,#d0edfa 100%);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; overflow: hidden; position: relative;
+  }
+
+  #bgCanvas {
+    position: fixed; inset: 0;
+    width: 100%; height: 100%;
+    z-index: 0; pointer-events: none;
+  }
+
+  .card-wrapper {
+    position: relative; z-index: 2;
+    width: 100%; max-width: 480px;
+  }
+
+  .card {
+    background: rgba(255,255,255,0.84);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1.5px solid rgba(186,230,253,0.65);
+    border-radius: 28px;
+    padding: 44px 48px;
+    box-shadow: var(--shadow);
+    animation: cardEntry 0.75s cubic-bezier(0.34,1.56,0.64,1) both;
+    transition: box-shadow 0.4s ease, transform 0.4s ease;
+  }
+  .card:hover {
+    box-shadow: 0 32px 80px rgba(14,165,233,0.22), 0 6px 30px rgba(0,0,0,0.1);
+    transform: translateY(-2px);
+  }
+
+  @keyframes cardEntry {
+    from { opacity:0; transform:translateY(50px) scale(0.93) rotateX(8deg); }
+    to   { opacity:1; transform:translateY(0) scale(1) rotateX(0); }
+  }
+
+  .logo { text-align:center; margin-bottom:28px; }
+
+  .logo-icon {
+    width:60px; height:60px;
+    background: linear-gradient(135deg,var(--sky-400),var(--sky-600));
+    border-radius:18px;
+    display:inline-flex; align-items:center; justify-content:center;
+    margin-bottom:14px;
+    box-shadow: 0 8px 28px rgba(14,165,233,0.4);
+    animation: iconFloat 4s ease-in-out infinite;
+    transition: transform 0.3s ease;
+    cursor: default;
+  }
+  .logo-icon:hover { transform: scale(1.12) rotate(-6deg) !important; animation-play-state:paused; }
+
+  @keyframes iconFloat {
+    0%,100% { transform:translateY(0) rotate(0deg); }
+    50%      { transform:translateY(-7px) rotate(3deg); }
+  }
+
+  .logo-icon svg { width:30px; height:30px; fill:white; }
+
+  .logo h1 {
+    font-family:'Playfair Display',serif;
+    font-size:1.5rem; font-weight:700;
+    color:var(--slate-800); letter-spacing:-0.5px;
+    animation: fadeSlideDown 0.6s 0.2s both ease;
+  }
+  .logo p {
+    font-size:0.82rem; color:var(--slate-400);
+    margin-top:3px; font-weight:500;
+    animation: fadeSlideDown 0.6s 0.35s both ease;
+  }
+
+  @keyframes fadeSlideDown {
+    from { opacity:0; transform:translateY(-10px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  .tabs {
+    display:flex;
+    background:var(--sky-50);
+    border-radius:14px; padding:4px;
+    margin-bottom:32px;
+    border:1px solid var(--sky-100);
+    position:relative; overflow:hidden;
+    animation: fadeSlideDown 0.6s 0.45s both ease;
+  }
+  .tabs::after {
+    content:'';
+    position:absolute; top:4px; bottom:4px;
+    width:calc(50% - 4px);
+    background:white;
+    border-radius:11px;
+    box-shadow:0 2px 12px rgba(14,165,233,0.2);
+    transition:left 0.38s cubic-bezier(0.4,0,0.2,1);
+    left:4px; z-index:0;
+  }
+  .tabs.signup-active::after { left:calc(50%); }
+
+  .tab-btn {
+    flex:1; padding:10px; border:none; border-radius:11px;
+    font-family:'Nunito',sans-serif; font-size:0.93rem; font-weight:700;
+    cursor:pointer; transition:color 0.3s ease;
+    color:var(--slate-400); background:transparent;
+    letter-spacing:0.3px; position:relative; z-index:1;
+  }
+  .tab-btn.active { color:var(--sky-600); }
+
+  .form-panel { display:none; }
+  .form-panel.active {
+    display:block;
+    animation: panelIn 0.42s cubic-bezier(0.4,0,0.2,1) both;
+  }
+
+  @keyframes panelIn {
+    from { opacity:0; transform:translateX(18px) scale(0.98); }
+    to   { opacity:1; transform:translateX(0) scale(1); }
+  }
+
+  .field {
+    margin-bottom:18px; position:relative;
+    animation: fieldIn 0.5s both ease;
+  }
+  .field:nth-child(1) { animation-delay:0.05s; }
+  .field:nth-child(2) { animation-delay:0.12s; }
+  .field:nth-child(3) { animation-delay:0.19s; }
+  .field:nth-child(4) { animation-delay:0.26s; }
+
+  @keyframes fieldIn {
+    from { opacity:0; transform:translateY(12px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  label {
+    display:block; font-size:0.8rem; font-weight:800;
+    color:var(--slate-700); margin-bottom:6px;
+    letter-spacing:0.6px; text-transform:uppercase;
+    transition:color var(--transition);
+  }
+  .field:focus-within label { color:var(--sky-600); }
+
+  .input-wrap { position:relative; display:flex; align-items:center; }
+
+  .input-icon {
+    position:absolute; left:14px;
+    color:var(--sky-300); display:flex; align-items:center;
+    pointer-events:none;
+    transition:color 0.3s ease, transform 0.3s ease;
+  }
+
+  input {
+    width:100%;
+    padding:13px 14px 13px 42px;
+    border:1.5px solid var(--sky-100);
+    border-radius:var(--radius);
+    font-family:'Nunito',sans-serif; font-size:0.95rem;
+    font-weight:600; color:var(--slate-800);
+    background:var(--sky-50);
+    transition:border-color 0.3s ease, background 0.3s ease, box-shadow 0.3s ease, transform 0.25s ease;
+    outline:none;
+  }
+  input::placeholder { color:var(--slate-400); font-weight:400; }
+  input:hover { border-color:var(--sky-200); background:#f4faff; }
+  input:focus {
+    border-color:var(--sky-400);
+    background:white;
+    box-shadow:0 0 0 4px rgba(56,189,248,0.16);
+    transform:translateY(-1px);
+  }
+  .field:focus-within .input-icon { color:var(--sky-500); transform:scale(1.18); }
+
+  .eye-btn {
+    position:absolute; right:14px;
+    background:none; border:none; cursor:pointer;
+    color:var(--slate-400); display:flex; align-items:center;
+    transition:color 0.3s ease, transform 0.2s ease; padding:0;
+  }
+  .eye-btn:hover { color:var(--sky-600); transform:scale(1.22); }
+
+  .forgot-row {
+    display:flex; justify-content:flex-end;
+    margin-top:-8px; margin-bottom:18px;
+  }
+  .forgot-link {
+    font-size:0.82rem; color:var(--sky-600); font-weight:700;
+    cursor:pointer; background:none; border:none; padding:0;
+    position:relative; transition:color 0.25s ease;
+  }
+  .forgot-link::after {
+    content:''; position:absolute; bottom:-2px; left:0;
+    width:0; height:2px;
+    background:var(--sky-400); border-radius:99px;
+    transition:width 0.3s ease;
+  }
+  .forgot-link:hover { color:var(--sky-700); }
+  .forgot-link:hover::after { width:100%; }
+
+  .btn-primary {
+    width:100%; padding:14px;
+    background:linear-gradient(135deg,var(--sky-400),var(--sky-600));
+    color:white; border:none; border-radius:var(--radius);
+    font-family:'Nunito',sans-serif; font-size:1rem; font-weight:800;
+    letter-spacing:0.5px; cursor:pointer;
+    transition:transform 0.25s ease, box-shadow 0.3s ease;
+    box-shadow:var(--shadow-btn);
+    position:relative; overflow:hidden; margin-top:4px;
+    min-height:50px;
+  }
+  .btn-primary .btn-text {
+    transition:opacity 0.2s ease;
+    display:block;
+  }
+  .btn-primary::before {
+    content:''; position:absolute; top:0; left:-100%;
+    width:100%; height:100%;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,0.28),transparent);
+    transition:left 0.55s ease;
+  }
+  .btn-primary:hover::before { left:110%; }
+  .btn-primary:hover {
+    transform:translateY(-3px) scale(1.01);
+    box-shadow:0 10px 32px rgba(14,165,233,0.52);
+  }
+  .btn-primary:active { transform:translateY(0) scale(0.98); }
+
+  .btn-ripple {
+    position:absolute; border-radius:50%;
+    background:rgba(255,255,255,0.35);
+    transform:scale(0);
+    animation:ripple 0.65s linear;
+    pointer-events:none;
+  }
+  @keyframes ripple { to { transform:scale(4.5); opacity:0; } }
+
+  .btn-loading .btn-text { opacity:0; }
+  .btn-loading::after {
+    content:'';
+    position:absolute; inset:0; margin:auto;
+    width:20px; height:20px;
+    border:2.5px solid rgba(255,255,255,0.35);
+    border-top-color:white;
+    border-radius:50%;
+    animation:spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  .divider {
+    display:flex; align-items:center; gap:12px;
+    margin:18px 0; color:var(--slate-400);
+    font-size:0.78rem; font-weight:700; letter-spacing:0.4px;
+  }
+  .divider::before,.divider::after { content:''; flex:1; height:1px; background:var(--sky-100); }
+
+  .social-btn {
+    width:100%; padding:12px;
+    background:white; border:1.5px solid var(--sky-100);
+    border-radius:var(--radius);
+    font-family:'Nunito',sans-serif; font-size:0.9rem; font-weight:700;
+    color:var(--slate-700); cursor:pointer;
+    transition:border-color 0.3s, background 0.3s, transform 0.25s, box-shadow 0.3s;
+    display:flex; align-items:center; justify-content:center; gap:10px;
+  }
+  .social-btn:hover {
+    border-color:var(--sky-300); background:var(--sky-50);
+    transform:translateY(-2px);
+    box-shadow:0 6px 18px rgba(14,165,233,0.14);
+  }
+  .social-btn:active { transform:translateY(0); }
+
+  .strength-bar { display:flex; gap:4px; margin-top:8px; }
+  .strength-seg {
+    flex:1; height:3px; border-radius:99px;
+    background:var(--sky-100);
+    transition:background 0.4s ease, transform 0.3s ease;
+  }
+  .strength-seg.active { transform:scaleY(1.6); }
+  .strength-seg.weak   { background:#ef4444; }
+  .strength-seg.medium { background:#f59e0b; }
+  .strength-seg.strong { background:#22c55e; }
+  .strength-label {
+    font-size:0.75rem; font-weight:800; margin-top:5px;
+    color:var(--slate-400); min-height:16px;
+    transition:color 0.3s ease; letter-spacing:0.3px;
+  }
+
+  .forgot-overlay { display:none; }
+  .forgot-overlay.show {
+    display:block;
+    animation:panelIn 0.4s cubic-bezier(0.4,0,0.2,1) both;
+  }
+
+  .back-btn {
+    display:flex; align-items:center; gap:6px;
+    background:none; border:none; color:var(--sky-600);
+    font-family:'Nunito',sans-serif; font-size:0.85rem; font-weight:700;
+    cursor:pointer; padding:0; margin-bottom:20px;
+    transition:color 0.25s ease, gap 0.25s ease;
+  }
+  .back-btn:hover { color:var(--sky-700); gap:11px; }
+
+  .forgot-title {
+    font-family:'Playfair Display',serif; font-size:1.3rem;
+    color:var(--slate-800); margin-bottom:6px;
+  }
+  .forgot-sub { font-size:0.85rem; color:var(--slate-400); margin-bottom:24px; line-height:1.6; }
+
+  .terms-text {
+    font-size:0.78rem; color:var(--slate-400);
+    text-align:center; margin-top:16px; line-height:1.5;
+  }
+  .terms-text a { color:var(--sky-600); text-decoration:none; font-weight:700; transition:color 0.25s; }
+  .terms-text a:hover { color:var(--sky-700); text-decoration:underline; }
+
+  .success-msg { display:none; text-align:center; padding:20px 0; }
+  .success-msg.show {
+    display:block;
+    animation:panelIn 0.45s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  .success-icon {
+    width:68px; height:68px;
+    background:linear-gradient(135deg,#86efac,#22c55e);
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    margin:0 auto 16px;
+    box-shadow:0 8px 28px rgba(34,197,94,0.35);
+    animation:popBounce 0.6s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  @keyframes popBounce {
+    from { transform:scale(0) rotate(-30deg); opacity:0; }
+    to   { transform:scale(1) rotate(0); opacity:1; }
+  }
+  .success-msg h3 { font-family:'Playfair Display',serif; font-size:1.3rem; color:var(--slate-800); margin-bottom:8px; }
+  .success-msg p  { font-size:0.88rem; color:var(--slate-400); }
+
+  @media (max-width:540px) {
+    .card { padding:32px 22px; border-radius:22px; }
+    .logo h1 { font-size:1.25rem; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<div class="card-wrapper">
+  <div class="card">
+
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/></svg>
+      </div>
+      <h1>Attendance Verification</h1>
+      <p>Admin Portal — Secure Access Only</p>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button class="tab-btn active" onclick="switchTab('login')">Sign In</button>
+      <button class="tab-btn" onclick="switchTab('signup')">Sign Up</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div class="form-panel active" id="loginPanel">
+      <div class="field">
+        <label>Username</label>
+        <div class="input-wrap">
+          <span class="input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg></span>
+          <input type="text" placeholder="Enter your username" autocomplete="username">
+        </div>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <div class="input-wrap">
+          <span class="input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg></span>
+          <input type="password" id="loginPass" placeholder="Enter your password" autocomplete="current-password">
+          <button class="eye-btn" onclick="togglePass('loginPass',this)" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button>
+        </div>
+      </div>
+      <div class="forgot-row">
+        <button class="forgot-link" onclick="showForgot()">Forgot password?</button>
+      </div>
+      <button class="btn-primary" onclick="handleLogin(this,event)"><span class="btn-text">Sign In</span></button>
+      <div class="divider">or continue with</div>
+      <button class="social-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+        Continue with Google
+      </button>
+    </div>
+
+    <!-- SIGNUP -->
+    <div class="form-panel" id="signupPanel">
+      <div class="field">
+        <label>Username</label>
+        <div class="input-wrap">
+          <span class="input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg></span>
+          <input type="text" placeholder="Choose a username" autocomplete="username">
+        </div>
+      </div>
+      <div class="field">
+        <label>Gmail Address</label>
+        <div class="input-wrap">
+          <span class="input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg></span>
+          <input type="email" placeholder="yourname@gmail.com" autocomplete="email">
+        </div>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <div class="input-wrap">
+          <span class="input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg></span>
+          <input type="password" id="signupPass" placeholder="Create a password" oninput="checkStrength()" autocomplete="new-password">
+          <button class="eye-btn" onclick="togglePass('signupPass',this)" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button>
+        </div>
+        <div class="strength-bar"><div class="strength-seg" id="s1"></div><div class="strength-seg" id="s2"></div><div class="strength-seg" id="s3"></div><div class="strength-seg" id="s4"></div></div>
+        <div class="strength-label" id="strengthLabel"></div>
+      </div>
+      <div class="field">
+        <label>Confirm Password</label>
+        <div class="input-wrap">
+          <span class="input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg></span>
+          <input type="password" id="confirmPass" placeholder="Confirm your password" autocomplete="new-password">
+        </div>
+      </div>
+      <button class="btn-primary" onclick="handleSignup(this,event)"><span class="btn-text">Create Account</span></button>
+      <p class="terms-text">By signing up, you agree to our <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a></p>
+    </div>
+
+    <!-- FORGOT PASSWORD -->
+    <div class="forgot-overlay" id="forgotPanel">
+      <button class="back-btn" onclick="hideForgot()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        Back to Sign In
+      </button>
+      <h2 class="forgot-title">Reset Password</h2>
+      <p class="forgot-sub" id="forgotSub">Enter your email or username and we'll send a secure reset link.</p>
+      <div class="field" id="forgotField">
+        <label>Email or Username</label>
+        <div class="input-wrap">
+          <span class="input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg></span>
+          <input type="text" placeholder="you@example.com or username">
+        </div>
+      </div>
+      <button class="btn-primary" id="resetBtn" onclick="handleReset(this,event)" style="margin-top:8px;"><span class="btn-text">Send Reset Link</span></button>
+      <div class="success-msg" id="resetSuccess">
+        <div class="success-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="white"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg></div>
+        <h3>Check your inbox!</h3>
+        <p>We've sent a password reset link to your email address.</p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════
+   2D Canvas Background Animation
+═══════════════════════════════════ */
+(function() {
+  const canvas = document.getElementById('bgCanvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, nodes, checks, gridDots, calIcons;
+  const NODE_COUNT = 35;
+  const CONNECT_DIST = 155;
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+    initScene();
+  }
+
+  function initScene() {
+    gridDots = [];
+    const sp = 58;
+    for (let x = 0; x < W + sp; x += sp)
+      for (let y = 0; y < H + sp; y += sp)
+        gridDots.push({ x, y, a: 0.05 + Math.random() * 0.06, r: 1.2 + Math.random() * 0.8 });
+
+    nodes = Array.from({ length: NODE_COUNT }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.5,
+      vy: (Math.random() - 0.5) * 0.5,
+      r: 2.5 + Math.random() * 3,
+      a: 0.2 + Math.random() * 0.35,
+      pulse: Math.random() * Math.PI * 2,
+      hue: 195 + Math.random() * 25,
+    }));
+
+    checks = Array.from({ length: 9 }, () => spawnCheck());
+
+    calIcons = [
+      { rx:0.06,ry:0.10,size:42,a:0.09 },
+      { rx:0.94,ry:0.18,size:32,a:0.08 },
+      { rx:0.12,ry:0.82,size:36,a:0.07 },
+      { rx:0.88,ry:0.78,size:46,a:0.07 },
+      { rx:0.50,ry:0.04,size:28,a:0.06 },
+      { rx:0.72,ry:0.92,size:30,a:0.06 },
+    ];
+  }
+
+  function spawnCheck() {
+    return {
+      x: Math.random() * W, y: Math.random() * H,
+      size: 16 + Math.random() * 22,
+      progress: 0,
+      speed: 0.007 + Math.random() * 0.011,
+      alpha: 0, fadeIn: true,
+      delay: Math.floor(Math.random() * 250),
+      rot: (Math.random() - 0.5) * 0.45,
+      hue: 195 + Math.random() * 30,
+    };
+  }
+
+  function drawCheck(c) {
+    if (c.delay > 0) { c.delay--; return; }
+    if (c.fadeIn) {
+      c.alpha = Math.min(c.alpha + 0.011, 0.24);
+      c.progress = Math.min(c.progress + c.speed, 1);
+      if (c.progress >= 1) c.fadeIn = false;
+    } else {
+      c.alpha = Math.max(c.alpha - 0.005, 0);
+      if (c.alpha <= 0) Object.assign(c, spawnCheck());
+    }
+    const p = c.progress, s = c.size;
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.rot);
+    ctx.strokeStyle = `hsla(${c.hue},75%,58%,${c.alpha})`;
+    ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    const seg1 = Math.min(p / 0.42, 1);
+    const x1e = -s * 0.14, y1e = s * 0.38;
+    ctx.moveTo(-s * 0.48, 0);
+    ctx.lineTo(-s * 0.48 + (x1e + s * 0.48) * seg1, (y1e) * seg1);
+    if (p > 0.42) {
+      const seg2 = (p - 0.42) / 0.58;
+      ctx.moveTo(x1e, y1e);
+      ctx.lineTo(x1e + (s * 0.5 - x1e) * seg2, y1e + (-s * 0.44 - y1e) * seg2);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCalIcon(ci) {
+    const x = ci.rx * W, y = ci.ry * H, s = ci.size, a = ci.a;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = `rgba(14,165,233,1)`;
+    ctx.fillStyle   = `rgba(14,165,233,0.07)`;
+    ctx.lineWidth   = 1.3;
+    ctx.beginPath();
+    ctx.roundRect(x - s/2, y - s/2, s, s, s * 0.12);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - s/2, y - s/2 + s * 0.32);
+    ctx.lineTo(x + s/2, y - s/2 + s * 0.32);
+    ctx.strokeStyle = `rgba(14,165,233,0.6)`;
+    ctx.stroke();
+    [[-.24,.12],[0,.12],[.24,.12],[-.24,.34],[0,.34],[.24,.34]].forEach(([dx,dy]) => {
+      ctx.beginPath();
+      ctx.arc(x + dx*s, y + dy*s, s*0.065, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(56,189,248,0.55)`;
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  function frame() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Grid dots
+    gridDots.forEach(d => {
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(14,165,233,${d.a})`; ctx.fill();
+    });
+
+    // Calendar icons
+    calIcons.forEach(drawCalIcon);
+
+    // Connection lines between nodes
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i+1; j < nodes.length; j++) {
+        const dx = nodes[i].x - nodes[j].x;
+        const dy = nodes[i].y - nodes[j].y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        if (dist < CONNECT_DIST) {
+          const fade = (1 - dist/CONNECT_DIST) * 0.18;
+          ctx.beginPath();
+          ctx.moveTo(nodes[i].x, nodes[i].y);
+          ctx.lineTo(nodes[j].x, nodes[j].y);
+          ctx.strokeStyle = `rgba(56,189,248,${fade})`;
+          ctx.lineWidth = 1; ctx.stroke();
+        }
+      }
+    }
+
+    // Nodes
+    nodes.forEach(n => {
+      n.pulse += 0.038;
+      const r = n.r + Math.sin(n.pulse) * 0.9;
+      const grd = ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,r*3.8);
+      grd.addColorStop(0, `hsla(${n.hue},80%,60%,${n.a*0.55})`);
+      grd.addColorStop(1, `hsla(${n.hue},80%,60%,0)`);
+      ctx.beginPath(); ctx.arc(n.x,n.y,r*3.8,0,Math.PI*2);
+      ctx.fillStyle=grd; ctx.fill();
+      ctx.beginPath(); ctx.arc(n.x,n.y,r,0,Math.PI*2);
+      ctx.fillStyle=`hsla(${n.hue},80%,62%,${n.a})`; ctx.fill();
+      n.x+=n.vx; n.y+=n.vy;
+      if(n.x<-20)n.x=W+20; if(n.x>W+20)n.x=-20;
+      if(n.y<-20)n.y=H+20; if(n.y>H+20)n.y=-20;
+    });
+
+    // Animated checkmarks
+    checks.forEach(drawCheck);
+
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  frame();
+
+  // Mouse parallax
+  window.addEventListener('mousemove', e => {
+    const mx=(e.clientX/W-0.5), my=(e.clientY/H-0.5);
+    nodes.forEach((n,i) => {
+      const s=(i%3+1)*0.28;
+      n.vx+=mx*0.003*s; n.vy+=my*0.003*s;
+      const sp=Math.sqrt(n.vx*n.vx+n.vy*n.vy);
+      if(sp>1.1){n.vx=(n.vx/sp)*1.1; n.vy=(n.vy/sp)*1.1;}
+    });
+  });
+})();
+
+/* ═══════════════════════════════════
+   UI Logic
+═══════════════════════════════════ */
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>
+    b.classList.toggle('active',(i===0&&tab==='login')||(i===1&&tab==='signup'))
+  );
+  document.getElementById('tabs').classList.toggle('signup-active', tab==='signup');
+  const lp = document.getElementById('loginPanel');
+  const sp = document.getElementById('signupPanel');
+  if(tab==='login'){ sp.classList.remove('active'); lp.classList.add('active'); }
+  else             { lp.classList.remove('active'); sp.classList.add('active'); }
+  document.getElementById('forgotPanel').classList.remove('show');
+  document.getElementById('tabs').style.display='flex';
+}
+
+function showForgot() {
+  document.getElementById('loginPanel').classList.remove('active');
+  document.getElementById('forgotPanel').classList.add('show');
+  document.getElementById('tabs').style.display='none';
+  document.getElementById('resetSuccess').classList.remove('show');
+  document.getElementById('resetBtn').style.display='';
+  document.getElementById('forgotSub').style.display='';
+  document.getElementById('forgotField').style.display='';
+}
+
+function hideForgot() {
+  document.getElementById('forgotPanel').classList.remove('show');
+  document.getElementById('loginPanel').classList.add('active');
+  document.getElementById('tabs').style.display='flex';
+}
+
+function togglePass(id, btn) {
+  const inp=document.getElementById(id), isP=inp.type==='password';
+  inp.type=isP?'text':'password';
+  btn.innerHTML=isP
+    ?`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46A11.804 11.804 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/></svg>`
+    :`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>`;
+}
+
+function checkStrength() {
+  const val=document.getElementById('signupPass').value;
+  const segs=['s1','s2','s3','s4'].map(id=>document.getElementById(id));
+  const lbl=document.getElementById('strengthLabel');
+  segs.forEach(s=>s.className='strength-seg');
+  if(!val){lbl.textContent='';return;}
+  let sc=0;
+  if(val.length>=8)sc++;
+  if(/[A-Z]/.test(val))sc++;
+  if(/[0-9]/.test(val))sc++;
+  if(/[^A-Za-z0-9]/.test(val))sc++;
+  const cls=sc<=1?'weak':sc<=2?'medium':'strong';
+  const colors={weak:'#ef4444',medium:'#f59e0b',strong:'#22c55e'};
+  const labels={weak:'Weak password',medium:'Getting stronger...',strong:'Strong password 🔒'};
+  for(let i=0;i<sc;i++){segs[i].classList.add(cls);segs[i].classList.add('active');}
+  lbl.textContent=labels[cls]; lbl.style.color=colors[cls];
+}
+
+function addRipple(btn, e) {
+  const rect=btn.getBoundingClientRect();
+  const rip=document.createElement('span');
+  const size=Math.max(rect.width,rect.height);
+  rip.className='btn-ripple';
+  rip.style.cssText=`width:${size}px;height:${size}px;left:${e.clientX-rect.left-size/2}px;top:${e.clientY-rect.top-size/2}px`;
+  btn.appendChild(rip);
+  setTimeout(()=>rip.remove(),700);
+}
+
+function setLoading(btn,on,text) {
+  if(on) btn.classList.add('btn-loading');
+  else { btn.classList.remove('btn-loading'); btn.querySelector('.btn-text').textContent=text; }
+}
+
+function handleLogin(btn,e) {
+  addRipple(btn,e); setLoading(btn,true);
+  setTimeout(()=>setLoading(btn,false,'Sign In'),2200);
+}
+
+function handleSignup(btn,e) {
+  addRipple(btn,e);
+  const pass=document.getElementById('signupPass').value;
+  const conf=document.getElementById('confirmPass').value;
+  const ci=document.getElementById('confirmPass');
+  if(pass!==conf){
+    ci.style.borderColor='#ef4444';
+    ci.style.boxShadow='0 0 0 4px rgba(239,68,68,0.15)';
+    ci.animate([
+      {transform:'translateX(0)'},{transform:'translateX(-7px)'},
+      {transform:'translateX(7px)'},{transform:'translateX(-4px)'},
+      {transform:'translateX(4px)'},{transform:'translateX(0)'}
+    ],{duration:380,easing:'ease-out'});
+    setTimeout(()=>{ci.style.borderColor='';ci.style.boxShadow='';},2000);
+    return;
+  }
+  setLoading(btn,true);
+  setTimeout(()=>setLoading(btn,false,'Create Account'),2200);
+}
+
+function handleReset(btn,e) {
+  addRipple(btn,e); setLoading(btn,true);
+  setTimeout(()=>{
+    setLoading(btn,false,'Send Reset Link');
+    btn.style.display='none';
+    document.getElementById('forgotSub').style.display='none';
+    document.getElementById('forgotField').style.display='none';
+    document.getElementById('resetSuccess').classList.add('show');
+  },1800);
+}
+</script>
+</body>
+</html>
